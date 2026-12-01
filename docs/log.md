@@ -14,3 +14,8 @@ Assumptions and decisions. Newest last.
 - Ingest: empty-string comments are kept (after trim) so they can be counted; DuckDB reads an empty CSV field as NULL, so both count as "null or empty". Dropping them is left to preprocess.
 - Ingest: `raw_dir` is resolved relative to the current working directory, so run the CLI from the repo root.
 - Ingest: fixtures are committed as `.csv.gz` under `tests/fixtures/raw/` (fully synthetic, fake reviewer names) with `tests/fixtures/config.yaml`.
+- EDA: `scripts/` is not in the original repo layout; it was created because the task names `scripts/eda.py`. The EDA logic lives in that file, not `src/`, as asked; move it to `src/aspects/` if you want it reusable.
+- EDA: the top-strings table is the only place exact review text appears in the report. To respect "never publish full review text", it lists only strings seen at least `--min-count` times (default 5), truncated to 100 characters. Check `docs/eda_<city>.md` before committing it.
+- EDA: "exact duplicate share" = share of non-empty comments whose exact string occurs more than once (all copies counted). Strings are compared after the strip done in ingest, with no case folding.
+- EDA: emoji characters are counted by Unicode range and exclude variation selectors and zero-width joiners. Non-ASCII includes accented Spanish letters.
+- EDA: `src/aspects/patterns.py` ships five starting regexes, all marked TODO-verify. Replace them after reading the top-strings table.
