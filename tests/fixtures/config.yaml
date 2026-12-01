@@ -1,0 +1,4 @@
+city: fixture_city
+raw_dir: tests/fixtures/raw
+processed_dir: tests/fixtures/processed
+seed: 42
