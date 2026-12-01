@@ -9,3 +9,8 @@ Assumptions and decisions. Newest last.
   (lock file) are not generated yet because nothing is installed beyond the dev tools.
 - Scaffold: the pre-commit ruff hook rev is pinned to v0.5.7; it has not been run here
   because `pre-commit` is not installed in this environment.
+- Ingest: `CityConfig` (Pydantic) lives in `ingest.py` for now because `schema.py` is a later task; move it when `feat/schema` lands.
+- Ingest: `reviewer_id` and `reviewer_name` are never selected from the CSV, so they never reach memory beyond DuckDB's parser, logs or disk.
+- Ingest: empty-string comments are kept (after trim) so they can be counted; DuckDB reads an empty CSV field as NULL, so both count as "null or empty". Dropping them is left to preprocess.
+- Ingest: `raw_dir` is resolved relative to the current working directory, so run the CLI from the repo root.
+- Ingest: fixtures are committed as `.csv.gz` under `tests/fixtures/raw/` (fully synthetic, fake reviewer names) with `tests/fixtures/config.yaml`.
