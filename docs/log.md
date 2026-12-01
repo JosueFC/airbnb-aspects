@@ -19,3 +19,5 @@ Assumptions and decisions. Newest last.
 - EDA: "exact duplicate share" = share of non-empty comments whose exact string occurs more than once (all copies counted). Strings are compared after the strip done in ingest, with no case folding.
 - EDA: emoji characters are counted by Unicode range and exclude variation selectors and zero-width joiners. Non-ASCII includes accented Spanish letters.
 - EDA: `src/aspects/patterns.py` ships five starting regexes, all marked TODO-verify. Replace them after reading the top-strings table.
+- Ingest fix: paths are passed to DuckDB with forward slashes (`Path.as_posix()`); on Windows a backslash path made DuckDB report "No files found" for a file that exists.
+- EDA (Mexico City, 1,795,294 reviews): no automated cancellation postings found. 3,166 reviews mention "cancel", all real opinions; the starter patterns match 1 review (0.0001%). `patterns.py` is kept but not used in preprocessing. Re-check on New Orleans.

@@ -10,7 +10,7 @@ import argparse
 import datetime as dt
 import logging
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import duckdb
 import pandas as pd
@@ -60,6 +60,11 @@ def load_config(path: str | Path) -> CityConfig:
         return CityConfig.model_validate(yaml.safe_load(fh))
 
 
+def _sql_path(path: PurePath) -> str:
+    """Path string for DuckDB: forward slashes, since backslashes can break its file lookup."""
+    return path.as_posix()
+
+
 def _raw_file(config: CityConfig, name: str) -> Path:
     path = Path(config.raw_dir) / name
     if not path.is_file():
@@ -71,7 +76,7 @@ def _require_columns(con: duckdb.DuckDBPyConnection, path: Path, needed: Sequenc
     cols = {
         row[0]
         for row in con.execute(
-            "DESCRIBE SELECT * FROM read_csv(?, header=true, sample_size=-1)", [str(path)]
+            "DESCRIBE SELECT * FROM read_csv(?, header=true, sample_size=-1)", [_sql_path(path)]
         ).fetchall()
     }
     missing = [c for c in needed if c not in cols]
@@ -98,7 +103,7 @@ def load_reviews(config: CityConfig) -> pd.DataFrame:
                 trim(comments) AS comments
             FROM read_csv(?, header=true, sample_size=-1, types={'comments': 'VARCHAR'})
             """,
-            [str(path)],
+            [_sql_path(path)],
         ).df()
     finally:
         con.close()
@@ -114,7 +119,7 @@ def load_listings(config: CityConfig) -> pd.DataFrame:
         cols = ", ".join(LISTING_COLUMNS)
         df = con.execute(
             f"SELECT {cols} FROM read_csv(?, header=true, sample_size=-1)",
-            [str(path)],
+            [_sql_path(path)],
         ).df()
     finally:
         con.close()

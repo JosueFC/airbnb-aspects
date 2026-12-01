@@ -88,3 +88,10 @@ def test_cli_on_fixture_config(
     assert "2024-01-10" in text
     assert "null or empty comments: 2" in text
     assert "Test Person" not in text
+
+
+def test_sql_path_uses_forward_slashes() -> None:
+    from pathlib import PureWindowsPath
+
+    p = PureWindowsPath("data\\raw\\mexico_city\\reviews.csv.gz")
+    assert ingest._sql_path(p) == "data/raw/mexico_city/reviews.csv.gz"
