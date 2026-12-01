@@ -1,0 +1,1 @@
+"""gold module (placeholder)."""

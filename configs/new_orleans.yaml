@@ -1,0 +1,4 @@
+city: new_orleans
+raw_dir: data/raw/new_orleans
+processed_dir: data/processed/new_orleans
+seed: 42

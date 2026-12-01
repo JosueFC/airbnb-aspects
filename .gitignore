@@ -1,0 +1,22 @@
+# Data and models: never committed
+data/
+models/
+*.ckpt
+*.onnx
+
+# Environments and secrets
+.venv/
+venv/
+.env
+.env.*
+
+# Caches and build artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
+.cache/

@@ -1,0 +1,4 @@
+city: mexico_city
+raw_dir: data/raw/mexico_city
+processed_dir: data/processed/mexico_city
+seed: 42
