@@ -24,3 +24,6 @@ Assumptions and decisions. Newest last.
 - Baseline: no custom model given, so the default is cardiffnlp/twitter-xlm-roberta-base-sentiment. Output labels are lower-cased and used as the model names them (expected: negative, neutral, positive), not remapped.
 - Baseline: sample is random over non-empty comments, with no filtering of junk like "." (4,049 in Mexico City). tqdm added to core deps for the progress bar. Parquet is written through DuckDB, so pyarrow is not needed.
 - Baseline: not yet run against the real model; the first CLI run on real data is the check.
+- Schema: ASPECTS/LABELS tuples are the single source; Aspect/Label are StrEnums built from them. Vector order = ASPECTS order, label ids = LABELS order; changing either invalidates saved vectors.
+- Schema: to_vector/from_vector are methods on ReviewAspects; json_schema() is a module function. Evidence is optional and not included in vectors.
+- Schema: enums are created with the functional API, so type checkers (not used here) may not see members like Aspect.wifi. Swap to explicit classes if you add pyright/mypy.
