@@ -27,3 +27,7 @@ Assumptions and decisions. Newest last.
 - Schema: ASPECTS/LABELS tuples are the single source; Aspect/Label are StrEnums built from them. Vector order = ASPECTS order, label ids = LABELS order; changing either invalidates saved vectors.
 - Schema: to_vector/from_vector are methods on ReviewAspects; json_schema() is a module function. Evidence is optional and not included in vectors.
 - Schema: enums are created with the functional API, so type checkers (not used here) may not see members like Aspect.wifi. Swap to explicit classes if you add pyright/mypy.
+- Language: py3langid chosen (free, deterministic, pure Python, ~25k texts/s). Reviews are reduced to letters before detection; mixed-language reviews get their dominant language.
+- Language: routes are es / en / other; 'und' (fewer than 3 letters) goes to other. Low confidence (<0.5) sets low_confidence but never changes the route. New Orleans uses the same primary [es, en] for now; change language.primary in its config if needed.
+- Language: output holds ids and language fields only, no review text. The parquet helpers are a third copy of the same small functions (see docs/ideas.md).
+- Language (Mexico City): es 63.06%, en 34.23%, other 2.71%, low confidence 2.85%. gl (5,578) and an (3,276) are short informal Spanish misdetected at confidence 0.2-0.58; routed to es via language.route_aliases. New Orleans: check its detected languages before reusing these aliases.
