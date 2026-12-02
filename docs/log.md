@@ -27,3 +27,10 @@ Assumptions and decisions. Newest last.
 - Schema: ASPECTS/LABELS tuples are the single source; Aspect/Label are StrEnums built from them. Vector order = ASPECTS order, label ids = LABELS order; changing either invalidates saved vectors.
 - Schema: to_vector/from_vector are methods on ReviewAspects; json_schema() is a module function. Evidence is optional and not included in vectors.
 - Schema: enums are created with the functional API, so type checkers (not used here) may not see members like Aspect.wifi. Swap to explicit classes if you add pyright/mypy.
+- Labeling guide: no processed city file exists yet, so sample_examples.py reads raw reviews via ingest by default, or a parquet with review_id and comments via --input once preprocess exists.
+- Labeling guide: all rules in docs/labeling_guide.md are drafts for the labeler to edit. Keywords are hints for finding examples only, never labels.
+- Labeling guide: the script prints to the terminal only and switches stdout to UTF-8 so emoji do not crash on Windows. Examples are not guaranteed to be disjoint from the future gold set.
+- Preprocess: step order is filter_auto_generated (on raw text) -> normalize -> drop_too_short -> drop_duplicates_per_listing -> emoji_count. emoji_count is computed on normalized text, so a run of 5 identical emoji counts as 3.
+- Preprocess: min_words defaults to 3 (config preprocess.min_words). This drops "." and two-word reviews such as "Todo bien", which carry almost no aspect signal but are common. Revisit when choosing the gold sampling frame.
+- Preprocess: duplicates are exact after normalization, no case folding, scoped to one listing. The same text in another listing is kept.
+- Preprocess: the CLI writes reviews_clean.parquet via DuckDB. The emoji regex and the parquet writer duplicate small pieces of scripts/eda.py and baseline.py.
