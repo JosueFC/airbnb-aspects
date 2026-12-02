@@ -21,3 +21,6 @@ Assumptions and decisions. Newest last.
 - EDA: `src/aspects/patterns.py` ships five starting regexes, all marked TODO-verify. Replace them after reading the top-strings table.
 - Ingest fix: paths are passed to DuckDB with forward slashes (`Path.as_posix()`); on Windows a backslash path made DuckDB report "No files found" for a file that exists.
 - EDA (Mexico City, 1,795,294 reviews): no automated cancellation postings found. 3,166 reviews mention "cancel", all real opinions; the starter patterns match 1 review (0.0001%). `patterns.py` is kept but not used in preprocessing. Re-check on New Orleans.
+- Baseline: no custom model given, so the default is cardiffnlp/twitter-xlm-roberta-base-sentiment. Output labels are lower-cased and used as the model names them (expected: negative, neutral, positive), not remapped.
+- Baseline: sample is random over non-empty comments, with no filtering of junk like "." (4,049 in Mexico City). tqdm added to core deps for the progress bar. Parquet is written through DuckDB, so pyarrow is not needed.
+- Baseline: not yet run against the real model; the first CLI run on real data is the check.
