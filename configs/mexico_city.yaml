@@ -8,3 +8,9 @@ baseline:
   batch_size: 32
   chunk_size: 500
   max_length: 256
+language:
+  primary: [es, en]
+  route_aliases: {gl: es, an: es}
+  min_confidence: 0.5
+  min_letters: 3
+  chunk_size: 100000
