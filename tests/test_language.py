@@ -3,6 +3,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 import pytest
+from pydantic import ValidationError
 
 from aspects import language as lg
 from aspects.ingest import CityConfig
@@ -10,10 +11,11 @@ from aspects.language import LanguageSettings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = pd.read_csv(REPO_ROOT / "tests" / "fixtures" / "language_samples.csv")  # 20 rows
+S = LanguageSettings()  # en, es, fr, pt, de, it; min_confidence 0.6; min_words 2
 
 
 class CountingDetector:
-    """Fake detector: 'hola' -> es, 'hello' -> en, anything else -> fr. Records calls."""
+    """Fake detector: hola -> es, hello -> en, bonjour -> fr, anything else -> und."""
 
     def __init__(self) -> None:
         self.calls = 0
@@ -23,8 +25,10 @@ class CountingDetector:
         if "hola" in text:
             return "es", 0.9
         if "hello" in text:
-            return "en", 0.3  # low confidence
-        return "fr", 0.8
+            return "en", 0.9
+        if "bonjour" in text:
+            return "fr", 0.9
+        return "und", 0.1
 
 
 def _read(path: Path) -> pd.DataFrame:
@@ -46,102 +50,130 @@ def _write_clean(config: CityConfig, texts: list[str]) -> None:
     lg._write_parquet(df, Path(config.processed_dir) / lg.INPUT_FILE)
 
 
-# ---- real detector on the 20-sample fixture -------------------------------------------
+# ---- mixed-language fixture with the real detector ------------------------------------
 
 
-def test_detector_matches_expected_language_on_fixture() -> None:
+def test_fixture_routes_match_expected() -> None:
     assert len(SAMPLES) == 20
-    got = [lg.detect_language(t)[0] for t in SAMPLES["text"]]
-    assert got == SAMPLES["expected_language"].tolist()
+    got = []
+    for text in SAMPLES["text"]:
+        language, confidence = lg.detect(text)
+        got.append(lg.route(language, confidence, lg.count_words(text), S))
+    assert got == SAMPLES["expected_route"].tolist()
 
 
-def test_detector_is_deterministic() -> None:
+def test_fixture_covers_every_route_including_emoji_and_one_word() -> None:
+    assert set(SAMPLES["expected_route"]) == set(lg.ROUTES)
+    assert "Excelente" in SAMPLES["text"].tolist() and "😍 😍 😍 !!!" in SAMPLES["text"].tolist()
+
+
+def test_detect_languages_on_clear_sentences() -> None:
+    assert lg.detect("Great location, the apartment was very clean and the host helpful")[0] == "en"
+    assert lg.detect("Excelente ubicación, el departamento estaba muy limpio y cómodo")[0] == "es"
+    assert lg.detect("Die Wohnung war sauber und die Lage ist perfekt")[0] == "de"
+
+
+def test_detect_is_deterministic() -> None:
     text = SAMPLES["text"][0]
-    assert lg.detect_language(text) == lg.detect_language(text)
+    assert lg.detect(text) == lg.detect(text)
 
 
-def test_no_letters_is_undetermined() -> None:
-    assert lg.detect_language("😍 😍 😍 !!!") == ("und", 0.0)
-    assert lg.detect_language("12345 6789") == ("und", 0.0)
-    assert lg.detect_language("ab") == ("und", 0.0)  # below min_letters
-
-
-def test_emoji_and_digits_do_not_change_the_language() -> None:
-    plain = lg.detect_language("Great location and very clean rooms")[0]
-    noisy = lg.detect_language("Great 😍😍 location 123 and very clean ❤️ rooms!!!")[0]
+def test_emoji_digits_and_punctuation_do_not_change_the_language() -> None:
+    plain = lg.detect("Great location and very clean rooms")[0]
+    noisy = lg.detect("Great 😍😍 location 123 and very clean ❤️ rooms!!!")[0]
     assert plain == noisy == "en"
 
 
-def test_letters_only() -> None:
+def test_no_letters_is_undetermined() -> None:
+    assert lg.detect("😍 😍 😍 !!!") == ("und", 0.0)
+    assert lg.detect("12345 6789") == ("und", 0.0)
+
+
+def test_language_outside_the_list_has_no_opinion() -> None:
+    language, confidence = lg.detect("Отличная квартира, чистая и в хорошем районе")
+    assert language == "und" and confidence < lg.NOISE_FLOOR
+
+
+def test_configurable_language_list() -> None:
+    # Restricting to en and es removes the other candidates, so French can no longer win.
+    french = "Très bel appartement, bien situé et propre, l'hôte était très accueillant."
+    assert lg.detect(french)[0] == "fr"
+    assert lg.detect(french, ["en", "es"])[0] != "fr"
+
+
+def test_letters_only_and_count_words() -> None:
     assert lg.letters_only("Hola!! 😍 100% bien_ok") == "Hola bien ok"
+    assert lg.count_words("Todo muy bien") == 3
+    assert lg.count_words("😍 😍 😍") == 0
+    assert lg.count_words("Muy 😍 bien 10") == 2
 
 
-# ---- routing --------------------------------------------------------------------------
+# ---- route rules ----------------------------------------------------------------------
 
 
-def test_route_for() -> None:
-    assert lg.route_for("es", ["es", "en"]) == "es"
-    assert lg.route_for("da", ["es", "en"]) == "other"
-    assert lg.route_for("und", ["es", "en"]) == "other"
-    assert lg.route_for("es", ["en"]) == "other"  # a different city config
+@pytest.mark.parametrize(
+    ("lang", "confidence", "n_words", "expected"),
+    [
+        ("en", 0.95, 10, "en"),
+        ("es", 0.95, 10, "es"),
+        ("fr", 0.95, 10, "other_supported"),
+        ("de", 0.7, 5, "other_supported"),
+        ("es", 0.59, 10, "unknown"),  # low confidence
+        ("es", 0.6, 10, "es"),  # exactly at the threshold is enough
+        ("en", 0.99, 1, "unknown"),  # very short
+        ("en", 0.99, 2, "en"),
+        ("und", 0.0, 0, "unknown"),  # emoji-only or no letters
+        ("und", 0.9, 10, "unknown"),
+        ("da", 0.99, 10, "unknown"),  # not in the configured list
+    ],
+)
+def test_route_rules(lang: str, confidence: float, n_words: int, expected: str) -> None:
+    assert lg.route(lang, confidence, n_words, S) == expected
 
 
-def test_route_aliases_route_close_relatives_but_keep_the_detected_language() -> None:
-    assert lg.route_for("gl", ["es", "en"]) == "other"  # no alias by default
-    assert lg.route_for("gl", ["es", "en"], {"gl": "es", "an": "es"}) == "es"
-    assert lg.route_for("an", ["es", "en"], {"gl": "es", "an": "es"}) == "es"
-    assert lg.route_for("fr", ["es", "en"], {"gl": "es"}) == "other"
-    # an alias to a language without its own route still goes to other
-    assert lg.route_for("gl", ["en"], {"gl": "es"}) == "other"
-
-    df = pd.DataFrame({"comments": ["gl text", "plain"]})
-
-    def detector(text: str) -> tuple[str, float]:
-        return ("gl", 0.3) if text.startswith("gl") else ("fr", 0.9)
-
-    out = lg.add_language(df, LanguageSettings(route_aliases={"gl": "es"}), detector)
-    assert out["language"].tolist() == ["gl", "fr"]
-    assert out["route"].tolist() == ["es", "other"]
+def test_route_respects_a_different_config() -> None:
+    english_only = LanguageSettings(languages=["en", "fr"], min_confidence=0.8, min_words=3)
+    assert lg.route("es", 0.99, 10, english_only) == "unknown"  # es not configured
+    assert lg.route("fr", 0.99, 10, english_only) == "other_supported"
+    assert lg.route("en", 0.7, 10, english_only) == "unknown"
+    assert lg.route("en", 0.99, 2, english_only) == "unknown"
 
 
-def test_add_language_columns_and_low_confidence_flag() -> None:
+def test_per_language_threshold() -> None:
+    s = LanguageSettings(min_confidence=0.6, min_confidence_by_language={"ES": 0.4, "en": 0.4})
+    assert lg.route("es", 0.45, 3, s) == "es"
+    assert lg.route("en", 0.45, 3, s) == "en"
+    assert lg.route("pt", 0.45, 3, s) == "unknown"  # still needs 0.6
+    assert lg.route("pt", 0.65, 3, s) == "other_supported"
+    assert lg.route("es", 0.3, 3, s) == "unknown"
+    with pytest.raises(ValidationError):
+        LanguageSettings(min_confidence_by_language={"es": 1.5})
+
+
+def test_settings_validation_and_config(tmp_path: Path) -> None:
+    assert LanguageSettings(languages=["EN", "Es"]).languages == ["en", "es"]
+    with pytest.raises(ValidationError):
+        LanguageSettings(languages=["en"])
+    with pytest.raises(ValidationError):
+        LanguageSettings(languages=["english", "es"])
+    assert lg.settings_from_config(_config(tmp_path)) == LanguageSettings()
+    s = lg.settings_from_config(_config(tmp_path, languages=["en", "es"], min_words=3))
+    assert s.languages == ["en", "es"] and s.min_words == 3
+
+
+def test_add_language_columns_and_purity() -> None:
     df = pd.DataFrame(
-        {"review_id": [1, 2, 3], "comments": ["hola amigos", "hello there", "bonjour"]}
+        {"review_id": [1, 2, 3, 4], "comments": ["hola amigos", "hello there", "😍", None]}
     )
     snapshot = df.copy(deep=True)
-    out = lg.add_language(df, LanguageSettings(min_confidence=0.5), CountingDetector())
+    out = lg.add_language(df, S, CountingDetector())
     pd.testing.assert_frame_equal(df, snapshot)  # input untouched
-    assert out["language"].tolist() == ["es", "en", "fr"]
-    assert out["route"].tolist() == ["es", "en", "other"]
-    # low confidence never changes the route, it only sets the flag
-    assert out["low_confidence"].tolist() == [False, True, False]
+    assert out["language"].tolist() == ["es", "en", "und", "und"]
+    assert out["n_words"].tolist() == [2, 2, 0, 0]
+    assert out["route"].tolist() == ["es", "en", "unknown", "unknown"]
 
 
-def test_add_language_handles_null_comments() -> None:
-    df = pd.DataFrame({"review_id": [1], "comments": [None]})
-    out = lg.add_language(df)
-    assert out["language"].tolist() == ["und"] and out["route"].tolist() == ["other"]
-
-
-def test_settings_from_config(tmp_path: Path) -> None:
-    assert lg.settings_from_config(_config(tmp_path)) == LanguageSettings()
-    s = lg.settings_from_config(_config(tmp_path, primary=["en"], chunk_size=5))
-    assert s.primary == ["en"] and s.chunk_size == 5
-    s = lg.settings_from_config(_config(tmp_path, route_aliases={"gl": "es"}))
-    assert s.route_aliases == {"gl": "es"}
-
-
-def test_summarize() -> None:
-    df = lg.add_language(
-        pd.DataFrame({"comments": ["hola a", "hola b", "hello c", "x"]}),
-        detector=CountingDetector(),
-    )
-    text = lg.summarize(df)
-    assert "4 reviews" in text and "es" in text and "other" in text
-    assert "Low confidence: 1 (25.00%)" in text
-
-
-# ---- run: files, resume ---------------------------------------------------------------
+# ---- run: files, resume, retuning -----------------------------------------------------
 
 
 def test_run_writes_expected_columns_without_text(tmp_path: Path) -> None:
@@ -149,15 +181,10 @@ def test_run_writes_expected_columns_without_text(tmp_path: Path) -> None:
     _write_clean(config, [f"hola numero {i}" for i in range(10)])
     result = lg.run(config, detector=CountingDetector(), show_progress=False)
     out = _read(Path(config.processed_dir) / lg.OUTPUT_FILE)
-    assert list(out.columns) == [
-        "review_id",
-        "language",
-        "lang_confidence",
-        "low_confidence",
-        "route",
-    ]
+    assert list(out.columns) == ["review_id", "language", "lang_confidence", "n_words", "route"]
     assert len(out) == len(result) == 10
     assert out["review_id"].tolist() == list(range(100, 110))  # original order kept
+    assert set(out["route"]) == {"es"}
     assert "numero" not in out.to_string()  # no review text is copied
 
 
@@ -184,18 +211,40 @@ def test_rerun_skips_finished_chunks_and_resumes_missing_one(tmp_path: Path) -> 
     pd.testing.assert_frame_equal(first, second)
 
 
+def test_changing_thresholds_reroutes_without_redetecting(tmp_path: Path) -> None:
+    config = _config(tmp_path, chunk_size=4)
+    _write_clean(config, [f"hola numero {i}" for i in range(6)])
+    lg.run(config, detector=CountingDetector(), show_progress=False)
+    strict = LanguageSettings(min_confidence=0.95, chunk_size=4)  # fake detector gives 0.9
+    det = CountingDetector()
+    out = lg.run(config, strict, det, show_progress=False)
+    assert det.calls == 0
+    assert set(out["route"]) == {"unknown"}
+
+
+def test_changing_the_language_list_redetects(tmp_path: Path) -> None:
+    config = _config(tmp_path, chunk_size=4)
+    _write_clean(config, [f"hola numero {i}" for i in range(6)])
+    lg.run(config, detector=CountingDetector(), show_progress=False)
+    changed = LanguageSettings(languages=["en", "es", "da"], chunk_size=4)
+    det = CountingDetector()
+    lg.run(config, changed, det, show_progress=False)
+    assert det.calls == 6
+
+
 def test_changed_input_invalidates_parts(tmp_path: Path) -> None:
     config = _config(tmp_path, chunk_size=4)
     _write_clean(config, [f"hola {i}" for i in range(8)])
     lg.run(config, detector=CountingDetector(), show_progress=False)
     _write_clean(config, [f"hola {i}" for i in range(5)])  # fewer reviews, one stale part
-    det = CountingDetector()
-    out = lg.run(config, detector=det, show_progress=False)
+    out = lg.run(config, detector=CountingDetector(), show_progress=False)
     assert len(out) == 5
-    assert len(list((Path(config.processed_dir) / lg.PARTS_DIR).glob("part_*"))) == 2
+    assert len(list((Path(config.processed_dir) / lg.PARTS_DIR).glob("part_*.parquet"))) == 2
 
 
-def test_cli_with_real_detector(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_prints_route_counts_with_real_detector(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     config = _config(tmp_path)
     _write_clean(config, SAMPLES["text"].tolist())
     cfg = tmp_path / "cfg.yaml"
@@ -206,6 +255,10 @@ def test_cli_with_real_detector(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert lg.main(["--config", str(cfg)]) == 0
     out = capsys.readouterr().out
-    assert "20 reviews" in out and "Top languages" in out and "Routes" in out
+    assert "20 reviews" in out and "Routes:" in out
+    for route in lg.ROUTES:
+        assert route in out
     df = _read(Path(config.processed_dir) / lg.OUTPUT_FILE)
-    assert df["route"].value_counts().to_dict() == {"en": 7, "es": 5, "other": 8}
+    assert (
+        df["route"].value_counts().to_dict() == SAMPLES["expected_route"].value_counts().to_dict()
+    )
