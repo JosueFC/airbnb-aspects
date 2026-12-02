@@ -8,3 +8,5 @@ baseline:
   batch_size: 32
   chunk_size: 500
   max_length: 256
+preprocess:
+  min_words: 3
