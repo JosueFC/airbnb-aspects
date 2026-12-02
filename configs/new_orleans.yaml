@@ -2,3 +2,9 @@ city: new_orleans
 raw_dir: data/raw/new_orleans
 processed_dir: data/processed/new_orleans
 seed: 42
+baseline:
+  model_name: cardiffnlp/twitter-xlm-roberta-base-sentiment
+  sample_size: 5000
+  batch_size: 32
+  chunk_size: 500
+  max_length: 256
