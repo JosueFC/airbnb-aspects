@@ -1,0 +1,43 @@
+# Keyword hints used ONLY to find example reviews for the labeling guide
+# (scripts/sample_examples.py). They are not labels and are not used by any model.
+#
+# Matching is case-insensitive and accent-insensitive, on whole words.
+# A trailing * matches any word ending, e.g. "limpi*" matches limpio, limpia, limpieza.
+# Keys must be exactly the aspects in src/aspects/schema.py (checked by a test).
+# First version, proposed by Claude: edit freely after looking at real examples.
+
+cleanliness:
+  en: ["clean*", "dirt*", "spotless", "dust*", "stain*", "smell*", "odor", "bug*", "cockroach*", "roach*", "bed bug*", "hygien*", "sheets", "towels", "mold*", "moldy"]
+  es: ["limpi*", "sucio*", "suciedad", "mugre", "polvo", "polvoso", "mancha*", "huele*", "olor*", "apesta*", "cucaracha*", "chinche*", "plaga*", "higien*", "sabanas", "toallas", "moho", "humedad"]
+
+check_in:
+  en: ["check in", "check-in", "checkin", "check out", "check-out", "arrival", "early arrival", "late arrival", "key", "keys", "lockbox", "lock box", "door code", "keypad", "self check-in", "instructions", "entry"]
+  es: ["llegada", "llegamos", "llave*", "caja de seguridad", "cerradura", "codigo de acceso", "codigo", "instrucciones", "entrada", "acceso", "recepcion", "portero", "entrega de llaves", "esperar*"]
+
+noise:
+  en: ["nois*", "loud*", "quiet", "silent", "silence", "peaceful", "music", "party", "parties", "neighbor", "neighbors", "neighbour", "neighbours", "next door", "traffic", "construction", "soundproof", "sirens", "barking"]
+  es: ["ruido*", "ruidos*", "silenci*", "tranquil*", "bullicio", "fiesta*", "vecino*", "trafico", "obra", "obras", "musica", "sirenas", "ladr*", "insonoriz*", "escandalo"]
+
+wifi:
+  en: ["wifi", "wi-fi", "wi fi", "internet", "connection", "router", "bandwidth", "work remotely", "zoom"]
+  es: ["wifi", "wi-fi", "wi fi", "internet", "conexion", "cobertura", "router", "velocidad", "teletrabajo", "trabajo remoto", "home office"]
+
+listing_accuracy:
+  en: ["photos", "pictures", "description", "listing", "as described", "as pictured", "as shown", "accurate*", "misleading", "mislead*", "deceiv*", "outdated", "smaller than", "bigger than", "different from", "expected"]
+  es: ["fotos", "fotografias", "imagenes", "descripcion", "anuncio", "publicacion", "tal cual", "tal como", "como en las fotos", "como se describe", "engan*", "no coincide", "diferente a", "diferente de", "mas pequeno", "mas grande"]
+
+host_responsiveness:
+  en: ["host", "hosts", "respon*", "repl*", "answer*", "communicat*", "message*", "contact*", "available", "quick*", "prompt*", "helpful"]
+  es: ["anfitrion*", "responde*", "respondio", "respuesta*", "contesto", "contesta*", "comunicacion", "comunicar*", "mensaje*", "contacto", "disponible", "rapid*", "atento*", "atencion", "servicial"]
+
+climate_comfort:
+  en: ["hot", "cold", "too warm", "freezing", "air conditioning", "air-conditioning", "a/c", "ac", "heater", "heating", "fan", "fans", "ventilat*", "temperature", "humid*", "stuffy", "draft*", "insulat*"]
+  es: ["calor", "calido", "frio", "fria", "aire acondicionado", "a/c", "calefaccion", "calentador", "ventilador", "ventilacion", "temperatura", "humedad", "sofocante", "abafado", "corriente de aire"]
+
+location:
+  en: ["location", "located", "neighborhood", "neighbourhood", "area", "near*", "close to", "walking distance", "walk*", "metro", "subway", "station", "restaurants", "central", "safe", "unsafe"]
+  es: ["ubicacion", "ubicado", "ubicada", "colonia", "barrio", "zona", "cerca", "cercano*", "a pie", "caminando", "caminar", "metro", "estacion", "restaurantes", "centrico", "seguro", "seguridad", "inseguro"]
+
+value:
+  en: ["price", "prices", "cost", "costs", "value", "worth", "cheap*", "expensive", "overpriced", "afford*", "money", "bargain", "deal", "fee", "fees", "charge*"]
+  es: ["precio", "precios", "costo", "costos", "costoso", "barato*", "caro", "cara", "economic*", "calidad-precio", "calidad precio", "relacion calidad", "vale la pena", "dinero", "ganga", "cobro*", "tarifa*"]

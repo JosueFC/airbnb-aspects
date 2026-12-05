@@ -1,0 +1,6 @@
+city: preprocess_fixture
+raw_dir: tests/fixtures/raw_preprocess
+processed_dir: tests/fixtures/processed_preprocess
+seed: 42
+preprocess:
+  min_words: 3

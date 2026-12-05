@@ -8,6 +8,8 @@ baseline:
   batch_size: 32
   chunk_size: 500
   max_length: 256
+preprocess:
+  min_words: 3
 language:
   languages: [en, es, fr, pt, de, it]
   min_confidence: 0.6
